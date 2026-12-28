@@ -206,3 +206,34 @@ export function durationLabel(minutes: number, locale: string): string {
   if (!h) return `${m} ${dict.m}`;
   return `${h} ${dict.h} ${m} ${dict.m}`;
 }
+
+// ---------------------------------------------------------------------------
+// Day-timeline helpers (calendar day view)
+// ---------------------------------------------------------------------------
+
+/** Greedy lane assignment so overlapping bookings stack inside one room row.
+ * Pure function — covered by unit tests (tests/unit/timeline-lanes.test.ts). */
+export type LaneInput = { startTime: string; endTime: string };
+
+export function assignLanes<T extends LaneInput>(items: T[]): {
+  items: (T & { lane: number })[];
+  lanes: number;
+} {
+  const sorted = [...items].sort((a, b) =>
+    a.startTime === b.startTime
+      ? a.endTime.localeCompare(b.endTime)
+      : a.startTime.localeCompare(b.startTime)
+  );
+  const laneEnds: string[] = [];
+  const out = sorted.map((item) => {
+    let lane = laneEnds.findIndex((end) => end <= item.startTime);
+    if (lane === -1) {
+      laneEnds.push(item.endTime);
+      lane = laneEnds.length - 1;
+    } else {
+      laneEnds[lane] = item.endTime;
+    }
+    return { ...item, lane };
+  });
+  return { items: out, lanes: Math.max(1, laneEnds.length) };
+}

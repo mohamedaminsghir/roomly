@@ -8,14 +8,32 @@ import {
   monthTitle,
   todayISO,
   formatDate,
-  formatTime12,
+  addDaysISO,
+  assignLanes,
 } from "@/lib/utils";
 import { STATUS_CHIP_STYLES, cn } from "@/lib/utils";
 import { TimeRange } from "@/components/ui/core";
 import type { BookingStatus } from "@/lib/constants";
-import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { DAY_START_MINUTES, DAY_END_MINUTES, hhmmToMinutes } from "@/lib/constants";
+import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export const metadata = { title: "Calendrier" };
+
+/** Timeline geometry: the booking day 08:00 → 20:00 mapped to 0 → 100 %. */
+const DAY_SPAN = DAY_END_MINUTES - DAY_START_MINUTES;
+const pct = (minutes: number) => ((minutes - DAY_START_MINUTES) / DAY_SPAN) * 100;
+const HOURS = Array.from(
+  { length: DAY_SPAN / 60 + 1 },
+  (_, i) => DAY_START_MINUTES + i * 60
+);
+
+/** Bar style per status — stronger contrast than the month chips. */
+const BAR_STYLES: Record<BookingStatus, string> = {
+  APPROVED: "bg-emerald-500/90 text-white ring-emerald-600/40",
+  PENDING: "bg-amber-400 text-amber-950 ring-amber-500/40",
+  REJECTED: "bg-rose-500/80 text-white ring-rose-600/40 opacity-80",
+  CANCELLED: "bg-slate-300 text-slate-700 ring-slate-400/40 opacity-70 dark:bg-slate-600 dark:text-slate-200",
+};
 
 export default async function CalendarPage({
   searchParams,
@@ -79,8 +97,28 @@ export default async function CalendarPage({
   const isCurrentMonth = y === now.getFullYear() && m === now.getMonth();
   const inMonth = (iso: string) => iso.startsWith(`${y}-${String(monthNumber).padStart(2, "0")}`);
 
-  // Day detail (via ?day=)
-  const dayBookings = params.day ? (byDate.get(params.day) ?? []) : null;
+  // Day detail (via ?day=YYYY-MM-DD)
+  const dayOk = !!params.day && /^\d{4}-\d{2}-\d{2}$/.test(params.day);
+  const dayBookings = dayOk ? (byDate.get(params.day!) ?? []) : null;
+
+  // Rooms shown in the timeline: all active rooms (or the one filtered),
+  // rooms with bookings first so the grid leads with information.
+  const timelineRooms = (roomFilter ? rooms.filter((r) => r.id === roomFilter) : rooms)
+    .slice()
+    .sort((a, b) => {
+      const aCount = dayBookings?.filter((b) => b.roomId === a.id).length ?? 0;
+      const bCount = dayBookings?.filter((b) => b.roomId === b.id).length ?? 0;
+      if (aCount !== bCount) return bCount - aCount;
+      return a.name.localeCompare(b.name);
+    });
+
+  // Now-line position (only when viewing today).
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const showNowLine =
+    dayBookings !== null &&
+    params.day === today &&
+    nowMinutes >= DAY_START_MINUTES &&
+    nowMinutes <= DAY_END_MINUTES;
 
   const legend: { color: string; label: string }[] = [
     { color: "bg-emerald-500", label: dict.calendar.legendApproved },
@@ -94,6 +132,14 @@ export default async function CalendarPage({
     const mm = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const qs = new URLSearchParams();
     qs.set("month", mm);
+    if (roomFilter) qs.set("room", roomFilter);
+    return `/calendar?${qs.toString()}`;
+  };
+
+  const dayLink = (iso: string) => {
+    const qs = new URLSearchParams();
+    qs.set("day", iso);
+    if (params.month) qs.set("month", params.month);
     if (roomFilter) qs.set("room", roomFilter);
     return `/calendar?${qs.toString()}`;
   };
@@ -221,7 +267,174 @@ export default async function CalendarPage({
         </div>
       </div>
 
-      {/* Day detail ------------------------------------------------------------------ */}
+      {/* Day timeline — every room, overlapping slots stacked -------------------- */}
+      {dayBookings !== null && (
+        <div className="card mt-6 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5 dark:border-slate-800">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <CalendarDays className="h-4 w-4 text-teal-600 dark:text-teal-300" />
+                {dict.calendar.dayDetails.replace("{date}", formatDate(params.day!, locale))}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-400">{dict.calendar.timelineHint}</p>
+            </div>
+            <div className="flex items-center gap-1">
+              <Link
+                href={dayLink(addDaysISO(params.day!, -1))}
+                aria-label={dict.calendar.prevDay}
+                title={dict.calendar.prevDay}
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <ChevronLeft className="h-4 w-4 rtl:-scale-x-100" />
+              </Link>
+              <Link
+                href={dayLink(addDaysISO(params.day!, 1))}
+                aria-label={dict.calendar.nextDay}
+                title={dict.calendar.nextDay}
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <ChevronRight className="h-4 w-4 rtl:-scale-x-100" />
+              </Link>
+              <Link
+                href={monthLink(0)}
+                title={dict.calendar.backToMonth}
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Time axis is always LTR (HH:MM order stays readable in Arabic). */}
+          <div className="overflow-x-auto" dir="ltr">
+            <div className="min-w-[760px] px-5 py-4">
+              {/* Hour header */}
+              <div className="mb-2 grid grid-cols-[170px_1fr]">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                  {dict.common.room}
+                </span>
+                <div className="relative h-4">
+                  {HOURS.map((hm) => (
+                    <span
+                      key={hm}
+                      className="absolute -top-1 text-[10px] tabular-nums text-slate-400"
+                      style={{ left: `${pct(hm)}%`, transform: "translateX(-50%)" }}
+                    >
+                      {String(Math.floor(hm / 60)).padStart(2, "0")}:00
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Room rows */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800">
+                {timelineRooms.map((room, idx) => {
+                  const roomBookings = dayBookings.filter((b) => b.roomId === room.id);
+                  const { items, lanes } = assignLanes(roomBookings);
+                  const rowHeight = lanes * 26 + 10;
+                  return (
+                    <div
+                      key={room.id}
+                      className={cn(
+                        "grid grid-cols-[170px_1fr] border-slate-200 dark:border-slate-800",
+                        idx !== timelineRooms.length - 1 && "border-b"
+                      )}
+                    >
+                      {/* Room label */}
+                      <div
+                        className="flex flex-col justify-center gap-0.5 border-e border-slate-200 px-3 py-2 dark:border-slate-800"
+                        style={{ minHeight: rowHeight }}
+                      >
+                        <p className="truncate text-xs font-semibold">{room.name}</p>
+                        <p className="truncate text-[10px] text-slate-400">
+                          {dict.common.capacity}: {room.capacity}
+                        </p>
+                      </div>
+
+                      {/* Timeline */}
+                      <div className="relative" style={{ minHeight: rowHeight }}>
+                        {/* Hour gridlines */}
+                        {HOURS.slice(0, -1).map((hm) => (
+                          <span
+                            key={hm}
+                            aria-hidden
+                            className="absolute inset-y-0 w-px bg-slate-100 dark:bg-slate-800/70"
+                            style={{ left: `${pct(hm)}%` }}
+                          />
+                        ))}
+                        {/* Free strip */}
+                        <span
+                          aria-hidden
+                          className="absolute inset-y-1 bg-emerald-50/40 dark:bg-emerald-500/5"
+                          style={{ left: 0, right: 0 }}
+                        />
+
+                        {/* Booking bars */}
+                        {items.map((b) => {
+                          const s = hhmmToMinutes(b.startTime);
+                          const e = hhmmToMinutes(b.endTime);
+                          const width = Math.max(((e - s) / DAY_SPAN) * 100, 1.5);
+                          return (
+                            <div
+                              key={b.id}
+                              title={`${b.title} · ${b.startTime} – ${b.endTime}`}
+                              className={cn(
+                                "absolute overflow-hidden rounded-md px-2 py-1 text-[10px] font-medium leading-3 ring-1 shadow-sm",
+                                BAR_STYLES[b.status as BookingStatus]
+                              )}
+                              style={{
+                                left: `${pct(s)}%`,
+                                width: `${width}%`,
+                                top: 5 + b.lane * 26,
+                                height: 22,
+                              }}
+                            >
+                              <span className="tabular-nums" dir="ltr">
+                                {b.startTime}–{b.endTime}
+                              </span>
+                              <span className="mx-1 opacity-60" aria-hidden>·</span>
+                              <span className="truncate">{b.title}</span>
+                            </div>
+                          );
+                        })}
+
+                        {/* Now indicator */}
+                        {showNowLine && (
+                          <span
+                            aria-hidden
+                            className="absolute inset-y-0 z-10 w-0.5 bg-rose-500"
+                            style={{ left: `${pct(nowMinutes)}%` }}
+                          >
+                            <span className="absolute -start-1 -top-0.5 h-2 w-2 rounded-full bg-rose-500" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Timeline legend */}
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                {legend.map((l) => (
+                  <span key={l.label} className="flex items-center gap-1.5">
+                    <span className={cn("h-2.5 w-2.5 rounded-sm", l.color)} />
+                    {l.label}
+                  </span>
+                ))}
+                {showNowLine && (
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-3 w-0.5 rounded bg-rose-500" />
+                    {dict.calendar.todayLabel}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Day recap list --------------------------------------------------------------- */}
       {dayBookings !== null && (
         <div className="card mt-6">
           <p className="border-b border-slate-100 px-5 py-3.5 text-sm font-semibold dark:border-slate-800">

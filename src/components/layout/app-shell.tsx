@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { logoutAction } from "@/actions/auth";
 import { cn } from "@/lib/utils";
+import { APP_VERSION } from "@/lib/constants";
 import { LanguageSwitch } from "./language-switch";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationBell } from "./notification-bell";
@@ -212,7 +213,7 @@ export function AppShell({
         <main className="flex-1">{children}</main>
 
         <footer className="border-t border-slate-200 py-4 text-center text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
-          © {new Date().getFullYear()} {labels.appName} · v2.0.0
+          © {new Date().getFullYear()} {labels.appName} · v{APP_VERSION}
         </footer>
       </div>
     </div>

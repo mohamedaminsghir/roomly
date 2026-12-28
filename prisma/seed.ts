@@ -8,7 +8,7 @@
  *   admin@roomly.local      / Admin@2026   (ADMIN)
  *   secretary@roomly.local  / Secret@2026 (SECRETARY)
  *   karim@roomly.local      / Karim@2026  (EMPLOYEE)
- *   sara@roomly.local       / Sara@2026   (EMPLOYEE)
+ *   omar@roomly.local       / Omar@2026   (EMPLOYEE)
  *   yassine@roomly.local    / Yassine@2026 (EMPLOYEE)
  */
 import { PrismaClient } from "@prisma/client";
@@ -60,13 +60,13 @@ async function main() {
     isActive: true,
   });
 
-  const [admin, secretary, karim, sara, yassine] = await Promise.all(
+  const [admin, secretary, karim, omar, yassine] = await Promise.all(
     (
       [
         ["rly.admin01", "Amine Bennis", "admin@roomly.local", "Admin@2026", "ADMIN", "Direction générale"],
-        ["rly.secret01", "Salma El Idrissi", "secretary@roomly.local", "Secret@2026", "SECRETARY", "Secrétariat"],
+        ["rly.secret01", "Hamza El Idrissi", "secretary@roomly.local", "Secret@2026", "SECRETARY", "Secrétariat"],
         ["rly.employ21", "Karim Haddad", "karim@roomly.local", "Karim@2026", "EMPLOYEE", "Ressources humaines"],
-        ["rly.employ32", "Sara Alaoui", "sara@roomly.local", "Sara@2026", "EMPLOYEE", "Finance"],
+        ["rly.employ32", "Omar Alaoui", "omar@roomly.local", "Omar@2026", "EMPLOYEE", "Finance"],
         ["rly.employ43", "Yassine Cherkaoui", "yassine@roomly.local", "Yassine@2026", "EMPLOYEE", "Informatique"],
       ] as const
     ).map((u) =>
@@ -181,22 +181,22 @@ async function main() {
     };
 
     // Past meetings (rateable — end > 24h ago)
-    await b("Bilan trimestriel RH", horizon.id, iso(-6), "09:00", "10:30", "APPROVED", admin.id, admin.id, undefined, [karim.id, sara.id], "Revue des indicateurs RH du trimestre.");
-    await b("Atelier budgétaire", panorama.id, iso(-4), "14:00", "16:00", "APPROVED", secretary.id, secretary.id, undefined, [sara.id]);
+    await b("Bilan trimestriel RH", horizon.id, iso(-6), "09:00", "10:30", "APPROVED", admin.id, admin.id, undefined, [karim.id, omar.id], "Revue des indicateurs RH du trimestre.");
+    await b("Atelier budgétaire", panorama.id, iso(-4), "14:00", "16:00", "APPROVED", secretary.id, secretary.id, undefined, [omar.id]);
     await b("Comité projet SI", conseil.id, iso(-2), "11:00", "12:00", "APPROVED", yassine.id, secretary.id, undefined, [karim.id]);
 
     // Rejected (with motif)
     await b("Formation interne", atlas.id, iso(-1), "08:30", "12:30", "REJECTED", karim.id, secretary.id, "La salle est en maintenance ce jour-là.");
 
     // Today
-    await b("Point hebdo direction", horizon.id, iso(0), "09:30", "10:30", "APPROVED", admin.id, secretary.id, undefined, [karim.id, sara.id, yassine.id]);
+    await b("Point hebdo direction", horizon.id, iso(0), "09:30", "10:30", "APPROVED", admin.id, secretary.id, undefined, [karim.id, omar.id, yassine.id]);
     await b("Interview candidat", conseil.id, iso(0), "14:00", "15:00", "PENDING", karim.id);
 
     // Upcoming
-    await b("Réunion de service", panorama.id, iso(2), "10:00", "12:00", "APPROVED", sara.id, secretary.id, undefined, [karim.id]);
+    await b("Réunion de service", panorama.id, iso(2), "10:00", "12:00", "APPROVED", omar.id, secretary.id, undefined, [karim.id]);
     await b("Préparation séminaire", atlas.id, iso(3), "09:00", "11:00", "PENDING", admin.id, undefined, undefined, [yassine.id, karim.id]);
     await b("Atelier innovation", horizon.id, iso(5), "15:00", "17:00", "PENDING", yassine.id);
-    await b("Revue contractuelle", conseil.id, iso(6), "10:30", "11:30", "PENDING", sara.id);
+    await b("Revue contractuelle", conseil.id, iso(6), "10:30", "11:30", "PENDING", omar.id);
     console.log("  ✓ 10 réservations de démonstration");
   }
 
@@ -228,7 +228,7 @@ async function main() {
         data: {
           bookingId: past2.id,
           roomId: past2.roomId,
-          userId: sara.id,
+          userId: omar.id,
           stars: 3,
           comment: "Bonne salle, mais la sonorisation mériterait une mise à jour.",
           status: "PENDING",
@@ -273,7 +273,7 @@ async function main() {
   console.log("   admin@roomly.local / Admin@2026 (ADMINISTRATEUR)");
   console.log("   secretary@roomly.local / Secret@2026 (SECRETAIRE)");
   console.log("   karim@roomly.local / Karim@2026 (EMPLOYEE)");
-  console.log("   sara@roomly.local / Sara@2026 (EMPLOYEE)");
+  console.log("   omar@roomly.local / Omar@2026 (EMPLOYEE)");
   console.log("   yassine@roomly.local / Yassine@2026 (EMPLOYEE)");
 }
 

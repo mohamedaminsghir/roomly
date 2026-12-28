@@ -13,6 +13,8 @@ function secret(): Uint8Array {
 // Global per-origin request limiter (burst / scraping / naive DoS guard).
 // Single-instance in-memory fixed window — adequate for this deployment
 // shape; swap for Redis when scaling out (see README security section).
+// Applies to pages AND API routes (each API endpoint also checks the
+// session itself — the limiter is an outer belt for scripted floods).
 // ---------------------------------------------------------------------------
 const WINDOW_MS = 60_000; // 1 min window
 const MAX_REQUESTS_PER_WINDOW = 300; // per origin — far above human browsing
@@ -67,6 +69,11 @@ export async function middleware(req: NextRequest) {
 
   if (valid) return NextResponse.next();
 
+  // API calls get a clean JSON 401 instead of an HTML redirect.
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   const login = new URL("/login", req.url);
   login.searchParams.set("next", pathname);
   return NextResponse.redirect(login);
@@ -76,10 +83,11 @@ export const config = {
   matcher: [
     /*
      * Match everything except:
-     *  - /api (API routes handle auth themselves)
      *  - /_next internals & static assets
      *  - favicon
+     * (/api IS matched: the burst limiter covers it, and a missing/invalid
+     *  session gets a JSON 401 — endpoint-level checks remain authoritative.)
      */
-    "/((?!api|_next/static|_next/image|favicon.ico|robots.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt).*)",
   ],
 };

@@ -54,6 +54,31 @@ export const isLoginLocked = (email: string) => loginAccountLimiter.isLocked(ema
 export const registerFailedLogin = (email: string) => loginAccountLimiter.registerFailure(email);
 export const resetLoginAttempts = (email: string) => loginAccountLimiter.reset(email);
 
+// ---------------------------------------------------------------------------
+// Booking-creation usage limiter (anti-flood for authenticated users).
+// A legitimate user books a handful of rooms per hour; a script floods
+// hundreds. Fixed 1-hour window, per user id, 10 creations allowed.
+// ---------------------------------------------------------------------------
+const BOOKING_WINDOW_MS = 60 * 60 * 1000;
+const BOOKING_MAX_PER_WINDOW = 10;
+const usageWindows = new Map<string, { count: number; resetAt: number }>();
+
+export function allowBookingCreation(userId: string): boolean {
+  const now = Date.now();
+  const w = usageWindows.get(userId) ?? { count: 0, resetAt: now + BOOKING_WINDOW_MS };
+  if (w.resetAt <= now) {
+    w.count = 0;
+    w.resetAt = now + BOOKING_WINDOW_MS;
+  }
+  w.count += 1;
+  usageWindows.set(userId, w);
+  // Opportunistic cleanup — the map can never grow unbounded.
+  if (usageWindows.size > 5000) {
+    for (const [key, win] of usageWindows) if (win.resetAt <= now) usageWindows.delete(key);
+  }
+  return w.count <= BOOKING_MAX_PER_WINDOW;
+}
+
 /** Periodically drop stale entries so the map never grows unbounded. */
 if (typeof setInterval === "function") {
   const timer = setInterval(() => {
@@ -62,6 +87,7 @@ if (typeof setInterval === "function") {
       const idleMs = now - entry.updatedAt;
       if (entry.lockedUntil < now && idleMs > 15 * 60 * 1000) store.delete(key);
     }
+    for (const [key, win] of usageWindows) if (win.resetAt <= now) usageWindows.delete(key);
   }, 15 * 60 * 1000);
   if (typeof timer === "object" && "unref" in timer) timer.unref();
 }

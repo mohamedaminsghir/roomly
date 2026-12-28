@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth/session";
+import { allowBookingCreation } from "@/lib/auth/rate-limit";
 import { createSchema } from "@/lib/schemas";
 import {
   findConflict,
@@ -42,6 +43,12 @@ export async function createBookingAction(
   });
   if (!parsed.success) return { ok: false, message: dict.errors.validation };
   const data = parsed.data;
+
+  // Anti-flood: a compromised employee account scripting booking spam is
+  // capped at 10 submissions per hour (see rate-limit.ts).
+  if (!allowBookingCreation(session.uid)) {
+    return { ok: false, message: dict.errors.rateLimited };
+  }
 
   // Validation of business rules (time, duration, lead time)
   const ruleError = await validateBookingRules(data.date, data.startTime, data.endTime);

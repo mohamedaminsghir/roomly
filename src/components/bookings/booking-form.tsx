@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createBookingAction, type ActionResult } from "@/actions/bookings";
 import { Input, Field, Select, Textarea } from "@/components/ui/form";
 import { SubmitButton, ActionFeedback } from "@/components/ui/submit";
@@ -8,7 +9,7 @@ import { Avatar } from "@/components/ui/core";
 import type { Dictionary } from "@/lib/i18n/dictionaries/fr";
 import { cn } from "@/lib/utils";
 import { timeOptions } from "@/lib/constants";
-import { AlertTriangle, CheckCircle2, Search, UserPlus } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Search, UserPlus } from "lucide-react";
 
 export type RoomOption = {
   id: string;
@@ -40,6 +41,11 @@ export function BookingForm({
 }) {
   const [state, formAction] = useActionState<ActionResult | null, FormData>(createBookingAction, null);
 
+  // Feedback is rendered right above the submit button (where the user is
+  // looking) and scrolled into view, so a submitted request can never be missed.
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
   const [roomId, setRoomId] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState("09:00");
@@ -51,6 +57,22 @@ export function BookingForm({
   const [availability, setAvailability] = useState<
     { status: "idle" | "checking" | "conflict" | "free"; title?: string; start?: string; end?: string }
   >({ status: "idle" });
+
+  useEffect(() => {
+    if (!state) return;
+    feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (state.ok) {
+      // Success: clear the form so the next booking starts clean.
+      setRoomId("");
+      setDate(new Date().toISOString().slice(0, 10));
+      setStartTime("09:00");
+      setEndTime("10:00");
+      setParticipantQuery("");
+      setParticipants([]);
+      setAvailability({ status: "idle" });
+      formRef.current?.reset();
+    }
+  }, [state]);
 
   const others = people.filter((p) => p.id !== currentUserId);
   const filteredPeople = useMemo(() => {
@@ -110,9 +132,7 @@ export function BookingForm({
     );
 
   return (
-    <form action={formAction} className="space-y-6">
-      {state && <ActionFeedback ok={state.ok} message={state.message} />}
-
+    <form action={formAction} ref={formRef} className="space-y-6">
       {/* Room ------------------------------------------------------------------ */}
       <Field label={dict.bookings.room} htmlFor="roomId" required>
         <Select
@@ -302,7 +322,35 @@ export function BookingForm({
         )}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-100 pt-5 dark:border-slate-800">
+      {/* Result feedback — adjacent to the submit button ------------------------- */}
+      <div ref={feedbackRef} className="border-t border-slate-100 pt-5 dark:border-slate-800">
+        {state && !state.ok && <ActionFeedback ok={false} message={state.message} />}
+        {state && state.ok && (
+          <div
+            role="status"
+            className="animate-fade-in rounded-xl border border-teal-200 bg-teal-50 p-4 dark:border-teal-800 dark:bg-teal-500/10"
+          >
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-teal-600 dark:text-teal-300" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-teal-800 dark:text-teal-200">{dict.bookings.submitted}</p>
+                <p className="mt-0.5 text-sm text-teal-700/80 dark:text-teal-300/80">
+                  {dict.bookings.submittedBody}
+                </p>
+                <Link
+                  href="/bookings"
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-300"
+                >
+                  {dict.bookings.trackRequests}
+                  <ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex justify-end gap-2">
         <SubmitButton size="lg">{dict.bookings.submit}</SubmitButton>
       </div>
     </form>

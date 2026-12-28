@@ -25,6 +25,9 @@ export const SESSION_COOKIE = "roomly_session";
 export const LOCALE_COOKIE = "roomly_locale";
 export const THEME_COOKIE = "roomly_theme";
 
+/** Application version — single source of truth (package.json + footer). */
+export const APP_VERSION = "2.1.0";
+
 export const DEFAULT_ORG_NAME = "Roomly";
 
 /** Working hours used to build the time <select> options (30-minute steps). */
