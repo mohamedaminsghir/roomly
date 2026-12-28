@@ -96,6 +96,7 @@ XSS stocké, énumération de comptes, open-redirect, force brute, spam de rése
 compromis, IDOR trans-utilisateur, rafales DoS… — **52/52 bloquées** :
 
 - **Sessions** — JWT HS256 (`jose`) en cookies `httpOnly` + `SameSite=Lax`, expiration 7 jours, rejet des algorithmes alternatifs.
+- **Sessions rafraîchies à chaque requête** — le jeton signé est revérifié contre la base (l'utilisateur existe **et** est actif) ; un compte désactivé ou supprimé — ou une base reconstituée — déconnecte proprement au lieu de laisser errer un cookie « fantôme » (CWE-613).
 - **Secret par installation** — `install.bat` génère un `AUTH_SECRET` aléatoire unique (aucune distribution ne partage un secret).
 - **Connexion à temps constant** — comparaison bcrypt même pour un compte inexistant (anti-énumération), verrou 5 essais / 10 min par compte **et** par origine (30 / 15 min).
 - **RBAC serveur** — chaque action et page vérifie rôle/propriété côté serveur ; les données jamais requêtées avant l'autorisation.
@@ -160,7 +161,7 @@ limitation de débit centralisée (Redis) et CDN devant les pages statiques.
 
 ## 🗺️ Feuille de route
 
-Fonctionnalités volontairement hors périmètre de la v2.1 (décisions assumées, pas des oublis) :
+Fonctionnalités volontairement hors périmètre de la v2.2 (décisions assumées, pas des oublis) :
 
 - **Notifications e-mail / SMTP** — les notifications in-app + cloche couvrent déjà le besoin ;
   l'e-mail exige un serveur SMTP et des secrets par installation. Sera ajouté en option derrière

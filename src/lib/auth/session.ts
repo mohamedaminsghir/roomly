@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
+import { prisma } from "@/lib/prisma";
 import type { Role } from "@/lib/constants";
 import { SESSION_COOKIE } from "@/lib/constants";
 
@@ -53,6 +54,39 @@ export async function getSession(): Promise<SessionPayload | null> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   return verifySessionToken(token);
+}
+
+/**
+ * Session + proof that the underlying user still exists and is active.
+ *
+ * A cookie can be cryptographically valid (7-day JWT) while its user was
+ * deleted (database reset / re-seed) or deactivated in the meantime. Such
+ * "ghost sessions" used to surface as a blank profile page or a mid-action
+ * foreign-key error. This check closes that gap: the cookie is destroyed and
+ * the caller sees "no session", which pages/actions already handle by
+ * redirecting to /login — self-healing, no manual logout needed.
+ *
+ * Cost: one indexed primary-key lookup per call (sub-millisecond on SQLite).
+ */
+export async function getFreshSession(): Promise<SessionPayload | null> {
+  const session = await getSession();
+  if (!session) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: session.uid },
+    select: { isActive: true },
+  });
+  if (!user || !user.isActive) {
+    // Cookie writes are only allowed in actions/route handlers — during a
+    // page render this throws, which we swallow: the ghost cookie simply
+    // never passes this check again, so it is harmless either way.
+    try {
+      await destroySession();
+    } catch {
+      /* read-only cookie context (server component render) */
+    }
+    return null;
+  }
+  return session;
 }
 
 export async function createSession(payload: SessionPayload): Promise<void> {

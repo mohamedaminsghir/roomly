@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth/session";
+import { getFreshSession, getSession } from "@/lib/auth/session";
 import { allowBookingCreation } from "@/lib/auth/rate-limit";
 import { createSchema } from "@/lib/schemas";
 import {
@@ -28,7 +28,9 @@ export async function createBookingAction(
   _prev: ActionResult | null,
   formData: FormData
 ): Promise<ActionResult> {
-  const session = await getSession();
+  // Fresh check: a ghost/deactivated user (DB reset) gets logged out instead
+  // of a mid-action foreign-key error.
+  const session = await getFreshSession();
   const { dict } = await getDictionary();
   if (!session) return { ok: false, message: dict.errors.unauthorized };
 

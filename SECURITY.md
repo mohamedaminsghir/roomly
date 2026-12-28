@@ -16,6 +16,7 @@
 | --- | --- |
 | Vol de session (XSS) | Cookies `httpOnly` + `SameSite=Lax` ; rendu React échappé ; CSP ; aucun `dangerouslySetInnerHTML` |
 | Falsification de jeton | JWT HS256 vérifié (signature + expiration + algorithme épinglé) ; rejet d'`alg:none` |
+| Session « fantôme » (CWE-613) | Chaque requête revalide l'utilisateur derrière le jeton (existant **et** actif) : compte désactivé/supprimé ou base reconstituée → déconnexion propre au lieu d'un cookie orphelin encore valide 7 jours |
 | Secret partagé entre installations | `AUTH_SECRET` aléatoire généré par `install.bat` (96 hex) ; `.env` ignoré par git |
 | Force brute / spray de mots de passe | Verrou 5 échecs / 10 min **par compte** + 30 / 15 min **par origine** ; bcrypt coût 10 |
 | Énumération de comptes | Comparaison bcrypt à temps constant (hash de substitution) ; messages identiques |

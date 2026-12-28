@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import { getFreshSession } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getDictionary } from "@/lib/i18n";
 import { organizationName } from "@/lib/settings-service";
@@ -15,7 +15,9 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const session = await getSession();
+  // Fresh check — a signed-but-ghost cookie (user deleted/deactivated) must
+  // land on the login form, not bounce back to /dashboard in a redirect loop.
+  const session = await getFreshSession();
   if (session) redirect("/dashboard");
 
   // Open-redirect hardening: only internal forward-only paths survive.

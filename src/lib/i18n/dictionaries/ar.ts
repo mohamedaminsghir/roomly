@@ -304,6 +304,7 @@ const ar: Dictionary = {
     legendRejected: "مرفوض",
     legendCancelled: "ملغى",
     todayLabel: "اليوم",
+    nowLabel: "الآن",
     weekStart: "الاثنين",
   },
 

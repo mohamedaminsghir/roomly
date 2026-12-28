@@ -323,6 +323,16 @@ export default async function CalendarPage({
                       {String(Math.floor(hm / 60)).padStart(2, "0")}:00
                     </span>
                   ))}
+                  {/* Current-time chip — the single label for the red "now"
+                      line that runs down the grid below. */}
+                  {showNowLine && (
+                    <span
+                      className="absolute -top-2.5 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-white shadow"
+                      style={{ left: `${pct(nowMinutes)}%` }}
+                    >
+                      {String(now.getHours()).padStart(2, "0")}:{String(now.getMinutes()).padStart(2, "0")}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -379,7 +389,7 @@ export default async function CalendarPage({
                               key={b.id}
                               title={`${b.title} · ${b.startTime} – ${b.endTime}`}
                               className={cn(
-                                "absolute overflow-hidden rounded-md px-2 py-1 text-[10px] font-medium leading-3 ring-1 shadow-sm",
+                                "absolute flex items-center gap-1 overflow-hidden rounded-md px-2 text-[10px] font-medium leading-3 ring-1 shadow-sm",
                                 BAR_STYLES[b.status as BookingStatus]
                               )}
                               style={{
@@ -389,16 +399,21 @@ export default async function CalendarPage({
                                 height: 22,
                               }}
                             >
-                              <span className="tabular-nums" dir="ltr">
+                              {/* Times never shrink; the title ellipsizes — a
+                                  flex container makes `truncate` effective
+                                  (it is a no-op on inline spans, which is
+                                  what hid the text before). */}
+                              <span className="shrink-0 tabular-nums" dir="ltr">
                                 {b.startTime}–{b.endTime}
                               </span>
-                              <span className="mx-1 opacity-60" aria-hidden>·</span>
-                              <span className="truncate">{b.title}</span>
+                              <span className="mx-1 shrink-0 opacity-60" aria-hidden>·</span>
+                              <span className="min-w-0 flex-1 truncate">{b.title}</span>
                             </div>
                           );
                         })}
 
-                        {/* Now indicator */}
+                        {/* Now indicator — labelled once, in the hour header
+                            above, with the current time. */}
                         {showNowLine && (
                           <span
                             aria-hidden
@@ -425,7 +440,7 @@ export default async function CalendarPage({
                 {showNowLine && (
                   <span className="flex items-center gap-1.5">
                     <span className="h-3 w-0.5 rounded bg-rose-500" />
-                    {dict.calendar.todayLabel}
+                    {dict.calendar.nowLabel}
                   </span>
                 )}
               </div>

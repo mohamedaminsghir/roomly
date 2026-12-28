@@ -305,6 +305,7 @@ const fr = {
     legendRejected: "Refusée",
     legendCancelled: "Annulée",
     todayLabel: "Aujourd'hui",
+    nowLabel: "Maintenant",
     weekStart: "Lun",
   },
 

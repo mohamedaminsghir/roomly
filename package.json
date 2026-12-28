@@ -1,6 +1,6 @@
 {
   "name": "roomly",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Roomly — Professional meeting room booking platform (Next.js 15 + TypeScript + Prisma)",
   "engines": {

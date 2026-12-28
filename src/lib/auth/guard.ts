@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { getSession, type SessionPayload } from "@/lib/auth/session";
+import { getFreshSession, getSession, type SessionPayload } from "@/lib/auth/session";
 import type { Role } from "@/lib/constants";
 
 /** For pages: guarantees a session or redirects to /login. */
 export async function requireSession(): Promise<SessionPayload> {
-  const session = await getSession();
+  const session = await getFreshSession();
   if (!session) redirect("/login");
   return session;
 }

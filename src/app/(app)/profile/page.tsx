@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth/guard";
+import { redirect } from "next/navigation";
 import { getDictionary } from "@/lib/i18n";
 import { Avatar } from "@/components/ui/core";
 import ChangePasswordForm from "./change-password-form";
@@ -24,7 +25,9 @@ export default async function ProfilePage() {
       createdAt: true,
     },
   });
-  if (!user) return null;
+  // A session that outlived its user (database reset) self-heals to /login
+  // instead of rendering an empty page.
+  if (!user) redirect("/login");
 
   const roleLabel =
     user.role === "ADMIN"
