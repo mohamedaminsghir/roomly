@@ -1,0 +1,168 @@
+// Roomly — Prisma schema (SQLite)
+// Roles and statuses are plain strings because SQLite does not support enums;
+// they are validated at the application layer with Zod.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Users of the platform. Role: ADMIN | SECRETARY | EMPLOYEE
+model User {
+  id           String         @id @default(cuid())
+  fullName     String
+  username     String         @unique
+  email        String         @unique
+  passwordHash String
+  role         String         @default("EMPLOYEE")
+  department   String?
+  phone        String?
+  notes        String?
+  isActive     Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  bookingsCreated Booking[]   @relation("CreatedBy")
+  bookingsDecided Booking[]   @relation("DecidedBy")
+  participations  Participant[]
+  notifications   Notification[]
+  ratings         Rating[]
+  roomsManaged    Room[]      @relation("Secretary")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+/// A physical location (building / campus / branch) that contains rooms.
+model Site {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  address   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rooms Room[]
+
+  @@index([isActive])
+}
+
+/// A meeting room. May be assigned to a SECRETARY who approves its bookings.
+model Room {
+  id          String   @id @default(cuid())
+  name        String
+  siteId      String
+  site        Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  capacity    Int      @default(10)
+  floor       String?
+  equipment   String?
+  secretaryId String?
+  secretary   User?    @relation("Secretary", fields: [secretaryId], references: [id], onDelete: SetNull)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  bookings Booking[]
+  ratings  Rating[]
+
+  @@unique([siteId, name])
+  @@index([secretaryId])
+  @@index([isActive])
+}
+
+/// A booking request. Status: PENDING | APPROVED | REJECTED | CANCELLED
+model Booking {
+  id           String    @id @default(cuid())
+  title        String
+  roomId       String
+  room         Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  /// ISO date, format YYYY-MM-DD
+  date         String
+  /// 24h zero-padded time, format HH:MM
+  startTime    String
+  endTime      String
+  purpose      String?
+  status       String    @default("PENDING")
+  /// Reason written by the secretary when rejecting a request
+  motif        String?
+  createdById  String
+  createdBy    User      @relation("CreatedBy", fields: [createdById], references: [id])
+  decidedById  String?
+  decidedBy    User?     @relation("DecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  participants Participant[]
+  rating       Rating?
+
+  @@index([roomId, date, status])
+  @@index([createdById])
+  @@index([status])
+}
+
+/// Registered users invited to a meeting.
+model Participant {
+  id        String  @id @default(cuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, userId])
+  @@index([userId])
+}
+
+/// In-app notification. Type: booking_approved | booking_rejected | booking_cancelled | account | info
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  type      String   @default("info")
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+/// Post-meeting rating of a room. Status: PENDING | APPROVED | REJECTED (moderated by ADMIN)
+model Rating {
+  id             String   @id @default(cuid())
+  bookingId      String   @unique
+  booking        Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  roomId         String
+  room           Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stars          Int
+  comment        String?
+  status         String   @default("PENDING")
+  moderationNote String?
+  createdAt      DateTime @default(now())
+
+  @@index([roomId, status])
+  @@index([userId])
+}
+
+/// Singleton row with platform settings (id = "singleton").
+model Settings {
+  id                      String @id @default("singleton")
+  organizationName        String @default("Roomly")
+  /// Hours before start after which a booking can no longer be cancelled
+  cancellationDeadlineHours Int   @default(24)
+  /// Hours to wait after a meeting before its rating unlocks
+  ratingLockHours         Int    @default(24)
+  /// How far in the future a booking can be created
+  maxAdvanceDays          Int    @default(60)
+  /// Minimum duration of a booking in minutes
+  minBookingMinutes       Int    @default(30)
+}

@@ -1,0 +1,70 @@
+====================================================================
+ ROOMLY — MISE A JOUR DE SECURITE (decembre 2026)
+ LISEZMOI / اقرأني
+====================================================================
+
+FRANCAIS
+--------
+Cette mise a jour corrige les points identifies par l'audit de
+securite approfondi (batterie de 43 tests d'intrusion black-box
++ audit des dependances + revue de code complete).
+
+1. BUG "Base de donnees absente" au demarrage (start.bat)
+   Cause : start.bat cherchait roomly.db a la racine alors que
+   Prisma la cree dans prisma\. Corrige + creation automatique
+   si absente (plus d'impasse possible).
+
+2. VULNERABILITE HAUTE — secret de session partage
+   .env.example embarquait un AUTH_SECRET fixe, copie tel quel
+   par install.bat : toutes les installations partageaient le
+   meme secret => n'importe qui connaissant le code public
+   pouvait forger un jeton ADMIN. Corrige : chaque installation
+   genere maintenant son propre secret aleatoire (96 hex) via
+   scripts/generate-env-secret.mjs (lance par install/start.bat).
+
+3. VULNERABILITE MOYENNE — dependances (npm audit)
+   zod < 4.6.6 (GHSA-mrhx-c7xc-m3w5, DoS memoire) et postcss
+   via next (GHSA multiples, build-time). Corrige : zod v4.6.7 +
+   override postcss 8.5.35 => npm audit --omit=dev = 0.
+
+4. DURCISSEMENT — redirection ouverte apres connexion
+   Le parametre next= acceptait //evil.com. Corrige par
+   safeNextPath (chemins internes uniquement, + tests).
+
+5. DURCISSEMENT — enumeration de comptes / attaque temporelle
+   La connexion executait bcrypt seulement si le compte existait
+   (le temps de reponse revelait l'existence d'un compte).
+   Corrige : comparaison bcrypt systematique (hash de substitution).
+
+6. DURCISSEMENT — CSRF, en-tetes et debit
+   + Content-Security-Policy, COOP, CORP en production
+   + limitation de debit globale (300 req/min/origine)
+   + verrou de connexion par origine IP (30 echecs / 15 min)
+     en plus du verrou par compte (5 / 10 min)
+
+VALIDATION
+   46/46 tests unitaires - E2E complet (demande -> approbation
+   -> conflit -> notification) - 43/43 attaques bloquees -
+   audit dependances = 0 - build sans erreur - installation
+   propre de zero testee.
+
+INSTRUCTIONS
+   Double-cliquez MAJ-Securite.bat puis glissez-y le dossier
+   Roomly de votre installation. Tout est automatique :
+   sauvegarde -> remplacement -> dependances -> nouveau secret ->
+   recompilation. Vos donnees sont conservees.
+
+ARABE (ملخص)
+-----------
+هذا التحديث الأمني يصلح:
+  1. خطأ start.bat (كان يبحث عن قاعدة البيانات في مكان خاطئ).
+  2. ثغرة عالية الخطورة: مفتاح تشفير الجلسات كان ثابتا ومشتركا
+     بين كل النسخ؛ الآن كل تثبيت يولّد مفتاحه العشوائي الخاص.
+  3. ثغرتان في المكتبات (zod + postcss) — تمت الترقية (تدقيق npm = صفر).
+  4. إغلاق ثغرة إعادة التوجيه المفتوحة بعد تسجيل الدخول.
+  5. مقارنة bcrypt دائمة (منع كشف وجود الحسابات عبر زمن الاستجابة).
+  6. إضافة CSP ورؤوس الأمان + تحديد المعدل العام + قفل لكل IP.
+
+طريقة التركيب: فك ضغط الملف، انقر مرتين على MAJ-Securite.bat،
+ثم اسحب مجلد Roomly من المستكشف إلى النافذة السوداء واضغط Enter.
+بياناتك محفوظة، وستحتاج لإعادة تسجيل الدخول بعد التحديث.
